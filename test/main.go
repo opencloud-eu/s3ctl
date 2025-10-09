@@ -331,80 +331,111 @@ func verifyTombstone(client *minio.Client, config S3Config, verbose bool) {
 	if verbose {
 		fmt.Println("Checking 'unchanged-after-snapshot'.")
 	}
-	objectInfo, err := client.StatObject(context.Background(), config.Bucket, "unchanged-after-snapshot", minio.StatObjectOptions{})
-	if err != nil {
+	opts := minio.ListObjectsOptions{
+		WithVersions: true,
+		Recursive:    true,
+	}
+	ctx := context.Background()
+	objectCount := 0
+	deleteMarkerCount := 0
+
+	for object := range client.ListObjects(ctx, config.Bucket, opts) {
+		if object.Key == "unchanged-after-snapshot" {
+			objectCount++
+			if object.IsDeleteMarker {
+				deleteMarkerCount++
+			}
+		}
+	}
+
+	if deleteMarkerCount == 0 && objectCount == 1 {
 		if verbose {
-			fmt.Println("✗ 'unchanged-after-snapshot' does not exist")
+			fmt.Println("✓ 'unchanged-after-snapshot' exists with one revision")
+		}
+	} else {
+		if verbose {
+			fmt.Println("✗ 'unchanged-after-snapshot' does not have exactly one revision")
 		}
 		allPassed = false
-	} else {
-		if objectInfo.IsDeleteMarker {
-			if verbose {
-				fmt.Println("✗ 'unchanged-after-snapshot' is a tombstone")
-			}
-			allPassed = false
-		} else {
-			// TODO use ListObject to verify the number of versions
-			if verbose {
-				fmt.Println("✓ 'unchanged-after-snapshot' exists")
-			}
-		}
-
 	}
 
 	// 2. 'overwritten-after-snapshot' exists
 	if verbose {
 		fmt.Println("Checking 'overwritten-after-snapshot'.")
 	}
-	objectInfo, err = client.StatObject(context.Background(), config.Bucket, "overwritten-after-snapshot", minio.StatObjectOptions{})
-	if err != nil {
+	objectCount = 0
+	deleteMarkerCount = 0
+
+	for object := range client.ListObjects(ctx, config.Bucket, opts) {
+		if object.Key == "overwritten-after-snapshot" {
+			objectCount++
+			if object.IsDeleteMarker {
+				deleteMarkerCount++
+			}
+		}
+	}
+
+	if objectCount == 2 && deleteMarkerCount == 0 {
 		if verbose {
-			fmt.Println("✗ 'overwritten-after-snapshot' does not exist")
+			fmt.Println("✓ 'overwritten-after-snapshot' exists with two revisions")
+		}
+	} else {
+		if verbose {
+			fmt.Println("✗ 'overwritten-after-snapshot' does not have exactly two revisions")
 		}
 		allPassed = false
-	} else {
-		if objectInfo.IsDeleteMarker {
-			if verbose {
-				fmt.Println("✗ 'overwritten-after-snapshot' is a tombstone")
-			}
-			allPassed = false
-		} else {
-			// TODO use ListObject to verify the number of versions
-			if verbose {
-				fmt.Println("✓ 'overwritten-after-snapshot' exists")
-			}
-		}
 	}
 
 	// 3. 'deleted-after-snapshot' is still a tombstone
 	if verbose {
 		fmt.Println("Checking 'deleted-after-snapshot'.")
 	}
-	objectInfo, err = client.StatObject(context.Background(), config.Bucket, "deleted-after-snapshot", minio.StatObjectOptions{})
-	if err != nil {
+	objectCount = 0
+	deleteMarkerCount = 0
+
+	for object := range client.ListObjects(ctx, config.Bucket, opts) {
+		if object.Key == "deleted-after-snapshot" {
+			objectCount++
+			if object.IsDeleteMarker {
+				deleteMarkerCount++
+			}
+		}
+	}
+
+	if objectCount == 2 && deleteMarkerCount == 1 {
 		if verbose {
-			fmt.Println("✓ 'deleted-after-snapshot' does not exist")
+			fmt.Println("✓ 'deleted-after-snapshot' is an object with revision and tombstone")
+		}
+	} else {
+		if verbose {
+			fmt.Println("✗ 'deleted-after-snapshot' does not have exactly one revision and one tombstone")
 		}
 		allPassed = false
-	} else {
-		// FIXME use ListObject to verify this is still a tombstone
-		if verbose {
-			fmt.Println("✗ 'deleted-after-snapshot' exists")
-		}
 	}
 
 	// 4. 'created-after-snapshot' exists
 	if verbose {
 		fmt.Println("Checking 'created-after-snapshot'.")
 	}
-	_, err = client.StatObject(context.Background(), config.Bucket, "created-after-snapshot", minio.StatObjectOptions{})
-	if err != nil {
+	objectCount = 0
+	deleteMarkerCount = 0
+
+	for object := range client.ListObjects(ctx, config.Bucket, opts) {
+		if object.Key == "created-after-snapshot" {
+			objectCount++
+			if object.IsDeleteMarker {
+				deleteMarkerCount++
+			}
+		}
+	}
+
+	if objectCount == 1 && deleteMarkerCount == 0 {
 		if verbose {
-			fmt.Println("✗ 'created-after-snapshot' does not exist")
+			fmt.Println("✓ 'created-after-snapshot' exists")
 		}
 	} else {
 		if verbose {
-			fmt.Println("✓ 'created-after-snapshot' exists")
+			fmt.Println("✗ 'created-after-snapshot' does not have exactly one revision")
 		}
 		allPassed = false
 	}
@@ -413,13 +444,23 @@ func verifyTombstone(client *minio.Client, config S3Config, verbose bool) {
 	if verbose {
 		fmt.Println("Checking 'tombstone-only-after-snapshot'.")
 	}
-	_, err = client.StatObject(context.Background(), config.Bucket, "tombstone-only-after-snapshot", minio.StatObjectOptions{})
-	if err != nil {
+	objectCount = 0
+	deleteMarkerCount = 0
+
+	for object := range client.ListObjects(ctx, config.Bucket, opts) {
+		if object.Key == "tombstone-only-after-snapshot" {
+			objectCount++
+			if object.IsDeleteMarker {
+				deleteMarkerCount++
+			}
+		}
+	}
+
+	if objectCount == 0 && deleteMarkerCount == 0 {
 		if verbose {
 			fmt.Println("✓ 'tombstone-only-after-snapshot' no longer exists (cleanup successful)")
 		}
 	} else {
-		// FIXME use ListObject to verify this is still a tombstone
 		if verbose {
 			fmt.Println("✗ 'tombstone-only-after-snapshot' still exists (cleanup failed)")
 		}
