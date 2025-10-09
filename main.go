@@ -100,15 +100,17 @@ func restoreCmd(ctx context.Context, client *minio.Client, cfg S3Config, args []
 		Recursive:    true,
 	}
 
-	for object := range client.ListObjects(ctx, cfg.Bucket, opts) {
+	for object := range client.ListObjectsIter(ctx, cfg.Bucket, opts) {
 		if object.Err != nil {
 			log.Printf("Error listing object: %v", object.Err)
 			continue
 		}
 
-		// Undelete if this is a delete marker newer than restoreTime
-		if object.IsDeleteMarker && object.LastModified.After(restoreTime) {
-			fmt.Printf("Undeleting: %s (delete marker version %s)\n", object.Key, object.VersionID)
+		fmt.Printf("Checking: %s, version: %s, mtime: %v, deleted: %v ", object.Key, object.VersionID, object.LastModified, object.IsDeleteMarker)
+
+		// check if the object has been updated or deleted after restoreTime
+		if object.LastModified.After(restoreTime) {
+			fmt.Printf("deleting version")
 			if !*dryRun {
 				err := client.RemoveObject(ctx, cfg.Bucket, object.Key, minio.RemoveObjectOptions{
 					VersionID: object.VersionID,
@@ -117,26 +119,9 @@ func restoreCmd(ctx context.Context, client *minio.Client, cfg S3Config, args []
 					log.Printf("Failed to undelete %s: %v", object.Key, err)
 				}
 			}
-			continue
 		}
+		fmt.Printf("\n")
 
-		// Restore archived objects
-		if isArchiveClass(object.StorageClass) && object.LastModified.Before(restoreTime) {
-			fmt.Printf("Restoring archived object: %s (version %s)\n", object.Key, object.VersionID)
-			if !*dryRun {
-				days := 3
-				tier := minio.TierStandard // or minio.TierExpedited / minio.TierBulk
-
-				req := minio.RestoreRequest{
-					Days: &days,
-					Tier: &tier,
-				}
-				err := client.RestoreObject(ctx, cfg.Bucket, object.Key, object.VersionID, req)
-				if err != nil {
-					log.Printf("Failed to restore object %s: %v", object.Key, err)
-				}
-			}
-		}
 	}
 
 	fmt.Println("Restore process completed.")
@@ -197,13 +182,4 @@ func cleanupTombstonesCmd(ctx context.Context, client *minio.Client, cfg S3Confi
 	}
 
 	fmt.Println("Tombstone cleanup completed.")
-}
-
-func isArchiveClass(storageClass string) bool {
-	switch storageClass {
-	case "GLACIER", "DEEP_ARCHIVE", "ARCHIVE":
-		return true
-	default:
-		return false
-	}
 }
