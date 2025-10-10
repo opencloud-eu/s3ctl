@@ -20,7 +20,7 @@ The following environment variables must be set:
 
 | Variable         | Description                            |
 |------------------|----------------------------------------|
-| `S3_ENDPOINT`    | S3 endpoint URL (e.g., `http://localhost:9000`) |
+| `S3_ENDPOINT`    | S3 endpoint (e.g., `localhost:9000`)   |
 | `S3_ACCESS_KEY`  | S3 access key                          |
 | `S3_SECRET_KEY`  | S3 secret key                          |
 | `S3_BUCKET`      | S3 bucket name                         |
