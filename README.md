@@ -131,3 +131,46 @@ The CI workflow can be set up as follows:
    - Setup a new test bucket for tombstone cleanup testing
    - Run `s3ctl cleanup-tombstones` command
    - Verify the cleanup functionality using `go run test/main.go verify-tombstone`
+
+---
+
+## Local MinIO with Docker Compose
+
+A basic MinIO server is included for local testing.
+
+### Quick start
+
+1. Copy the environment template and adjust credentials if desired:
+   
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Start MinIO:
+   
+   ```bash
+   docker compose up -d
+   ```
+
+3. Access endpoints:
+   - MinIO Console: http://localhost:9001 (login with MINIO_ROOT_USER/MINIO_ROOT_PASSWORD)
+   - S3 API endpoint: http://localhost:9000
+
+### Using with this project
+
+Export variables so the tools/tests can talk to MinIO:
+
+```bash
+export S3_ENDPOINT=localhost:9000
+export S3_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+export S3_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin123}
+export S3_USE_SSL=false
+```
+
+Then follow the steps in the Usage section above (e.g., `go run test/main.go setup`).
+
+To stop/remove the stack:
+
+```bash
+docker compose down
+```
