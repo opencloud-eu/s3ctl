@@ -2,6 +2,38 @@
 
 A tool for managing S3 bucket versions and tombstones, with capabilities for restoring buckets to a specific point in time and cleaning up stale delete markers.
 
+## Contributing
+
+We welcome contributions! This quick guide shows how to build and how to run the tests locally.
+
+- Prerequisites: Go 1.25+ installed and a local or reachable S3-compatible endpoint (you can use the included MinIO stack below).
+
+### Build
+- Using Makefile (recommended):
+  - Build: `make build` (outputs `bin/s3ctl`). You can override `GOOS`/`GOARCH`, e.g. `make build GOOS=linux GOARCH=amd64`.
+  - Run from source: `make run` (equivalent to `go run .`).
+  - Install to GOPATH/bin: `make install`.
+  - Clean artifacts: `make clean`.
+- Plain go build: `go build -o bin/s3ctl .`
+
+### Test
+There are integration-style helpers under `test/main.go` that exercise restore and tombstone cleanup flows.
+
+1. Start a local S3-compatible service (optional, for local dev): see "Local MinIO with Docker Compose" below. Export env vars for the endpoint:
+   - `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_USE_SSL` (examples provided below).
+2. Prepare test data and capture a restore timestamp:
+   - `go run test/main.go setup`
+   - Note the printed bucket name and `RESTORE_TIMESTAMP`.
+3. Build and run commands against the test bucket:
+   - Build: `make build` (or use an existing binary).
+   - Restore: `export S3_BUCKET="<bucket>" && export RESTORE_TIMESTAMP="<timestamp>" && bin/s3ctl restore`
+   - Cleanup tombstones: `bin/s3ctl cleanup-tombstones`
+4. Optional verifications:
+   - `go run test/main.go verify-restore`
+   - `go run test/main.go verify-tombstone`
+
+If you improve docs, tests, or code paths, please ensure the above flow still works and update the README accordingly.
+
 ## Overview
 
 This tool provides two main functionalities:
