@@ -1,0 +1,67 @@
+---
+variables:
+  - &buildx_plugin 'docker.io/woodpeckerci/plugin-docker-buildx:latest'
+  - &publish_repos "opencloudeu/s3ctl,quay.io/opencloudeu/s3ctl"
+  - &publish_platforms 'linux/arm64,linux/amd64'
+  - publish_logins: &publish_logins
+    - password:
+        from_secret: docker_password
+      registry: https://index.docker.io/v1/
+      username:
+        from_secret: docker_username
+    - password:
+        from_secret: quay_password
+      registry: https://quay.io
+      username:
+        from_secret: quay_username
+
+when:
+  - branch: ${CI_REPO_DEFAULT_BRANCH}
+    event:
+      - push
+      - manual
+      - cron
+  - event: pull_request
+  - event: tag
+
+steps:
+  - image: *buildx_plugin
+    name: dryrun
+    settings:
+      context: ..
+      dockerfile: s3ctl/Dockerfile
+      dry_run: true
+      http_proxy:
+        from_secret: ci_http_proxy
+      https_proxy:
+        from_secret: ci_http_proxy
+      platforms: *publish_platforms
+      pull_image: false
+      repo: *publish_repos
+      tag: pr-${CI_COMMIT_PULL_REQUEST}
+    when:
+      - event: pull_request
+
+  - image: *buildx_plugin
+    name: build-and-push
+    settings:
+      auto_tag: true
+      context: ..
+      default_tag: commit-${CI_COMMIT_SHA}
+      dockerfile: s3ctl/Dockerfile
+      http_proxy:
+        from_secret: ci_http_proxy
+      https_proxy:
+        from_secret: ci_http_proxy
+      logins: *publish_logins
+      platforms: *publish_platforms
+      pull_image: false
+      repo: *publish_repos
+      tag: latest
+    when:
+      - branch: main
+        event:
+          - cron
+          - push
+          - manual
+      - event: tag
