@@ -23,7 +23,8 @@ when:
       - cron
   - event: pull_request
   - event: tag
-
+  - event: push
+ 
 steps:
   - image: *buildx_plugin
     name: dryrun
